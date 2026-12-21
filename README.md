@@ -1,8 +1,5 @@
 # Barotrauma Save Tool (`baro_save.py`)
 
-![Python](https://shields.io)
-![Dependencies](https://shields.io)
-
 A zero-dependency CLI utility to unpack and repack **Barotrauma** `.save` campaign archives with 1:1 binary and compression fidelity.
 
 Tested on Barotrauma `v1.15.40.0 (ReleaseLinux, branch release/dlc-hotfix-2, revision dc101808c1)`
