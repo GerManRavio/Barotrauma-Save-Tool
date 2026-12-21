@@ -1,73 +1,68 @@
-# `baro_save.py`
+# Barotrauma Save Tool (`baro_save.py`)
 
-A zero-dependency Python CLI tool to unpack and repack **Barotrauma** `.save` campaign files with 1:1 binary and compression fidelity.
+![Python](https://shields.io)
+![Dependencies](https://shields.io)
+
+A zero-dependency CLI utility to unpack and repack **Barotrauma** `.save` campaign archives with 1:1 binary and compression fidelity.
 
 Tested on Barotrauma `v1.15.40.0 (ReleaseLinux, branch release/dlc-hotfix-2, revision dc101808c1)`
 
-## Overview
-
-Barotrauma `.save` files are GZip-compressed custom binary archives containing `gamesession.xml` and one or more embedded `.sub` submarine files (each of which is itself a GZip-compressed XML file).
-
-This script unpacks those entries into a working folder—recording their exact order in `_manifest.json` and repacks them using the exact UTF-16LE framing and `zlib` level-6 compression used by Barotrauma's `.NET` serializer.
-
-## Requirements
-
-* **Python 3.8+** (uses standard library modules only: `argparse`, `gzip`, `json`, `os`, `struct`, `zlib`)
-
-## Installation
-
-Make the script executable:
+## Quick Start
 
 ```bash
 chmod +x baro_save.py
-```
 
-## Usage
-
-### 1. Unpack a `.save` file
-
-Extract `gamesession.xml` and all `.sub` files into a directory:
-
-```bash
-./baro_save.py unpack "Campaign.save" ./unpacked
-```
-
-To also decompress the nested `.sub` files into plain `.sub.xml` files for editing:
-
-```bash
+# Unpack a save file (including editable .sub.xml files)
 ./baro_save.py unpack "Campaign.save" ./unpacked --subs
-```
 
-### 2. Edit your save files
-
-* Edit `./unpacked/gamesession.xml` for campaign settings, money (marks), reputation, missions, or bot data.
-* If you passed `--subs`, edit `./unpacked/<SubmarineName>.sub.xml` for submarine hull, wiring, or item changes.
-* Keep `_manifest.json` intact so entries are repacked in their original order.
-
-### 3. Repack back into a `.save` file
-
-```bash
-./baro_save.py pack ./unpacked "Campaign_edited.save"
-```
-
-If you used `--subs` and edited any `.sub.xml` files, pass `--subs` during packing to recompress them back into their `.sub` entries:
-
-```bash
+# Repack after editing
 ./baro_save.py pack ./unpacked "Campaign_edited.save" --subs
 ```
 
-## Archive Binary Format
+## How It Works
 
-Decompressing the outer GZip stream yields a sequence of back-to-back entries until EOF:
+Barotrauma `.save` files are GZip-compressed binary containers bundling `gamesession.xml` alongside one or more `.sub` submarine files (each individually GZipped).
 
-| Field | Type | Size | Description |
-| :--- | :--- | :--- | :--- |
-| **Filename Length** | `Int32` (little-endian) | `4 B` | Character count (`N`) of the filename |
-| **Filename** | `UTF-16LE` | `N * 2 B` | Entry filename (e.g., `gamesession.xml`, `Dugong.sub`) |
-| **Payload Length** | `Int32` (little-endian) | `4 B` | Byte size (`M`) of the embedded file |
-| **Payload** | `byte[M]` | `M B` | Raw UTF-8 XML (`gamesession.xml`) or GZipped XML (`.sub`) |
+`baro_save.py` extracts every entry into a working folder, saves their exact sequence in `_manifest.json`, and rebuilds the archive using Barotrauma's exact UTF-16LE framing and `zlib` level-6 compression.
 
-## Notes & Safety
+## Commands
 
-* **Always back up your save folder first:** Copy both `<SaveName>.save` and `<SaveName>_CharacterData.xml` before replacing files.
-* **Keep the save directory clean:** Do not leave temporary folders or `.bak` files inside Barotrauma's save folder when launching the game.
+### `unpack`
+Extracts all entries from a `.save` archive into a directory.
+
+```bash
+./baro_save.py unpack <save_file> <out_dir> [--subs]
+```
+
+| Argument / Flag | Description |
+| :--- | :--- |
+| `save_file` | Path to the input `.save` file |
+| `out_dir` | Destination directory for extracted files |
+| `--subs` | Also decompress `.sub` files into plain `.sub.xml` files |
+
+### `pack`
+Rebuilds a `.save` archive from an unpacked directory.
+
+```bash
+./baro_save.py pack <in_dir> <save_file> [--subs]
+```
+
+| Argument / Flag | Description |
+| :--- | :--- |
+| `in_dir` | Directory containing `gamesession.xml`, `.sub` files, and `_manifest.json` |
+| `save_file` | Path for the output `.save` file |
+| `--subs` | Recompress edited `.sub.xml` files back into their `.sub` entries |
+
+## Binary Container Layout
+
+Decompressing the outer GZip stream produces concatenated entries until EOF:
+
+| Offset / Order | Field | Type | Size | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | **Filename Length** | `Int32` (LE) | `4 B` | Character count (`N`) of the filename |
+| 2 | **Filename** | `UTF-16LE` | `N * 2 B` | Entry name (`gamesession.xml`, `Dugong.sub`, etc.) |
+| 3 | **Payload Length** | `Int32` (LE) | `4 B` | Byte size (`M`) of the embedded file |
+| 4 | **Payload** | `byte[M]` | `M B` | UTF-8 XML (`gamesession.xml`) or GZipped XML (`.sub`) |
+
+> [!CAUTION]
+> **Back up your saves before editing.** Always copy both `<SaveName>.save` and `<SaveName>_CharacterData.xml` before overwriting anything, and remove temporary folders from Barotrauma's save directory before launching the game.
